@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School Portal - Teacher</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: linear-gradient(135deg,#36b9cc,#4e73df);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 20px;
+}
+
+.box {
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.2);
+    width:800px;
+    max-width:95%;
+}
+
+.hidden{display:none;}
+h2{text-align:center;}
+input, select{width:100%;padding:8px;margin:8px 0;border-radius:5px;border:1px solid #ccc;}
+button{padding:6px 10px;background:#4e73df;color:white;border:none;border-radius:5px;font-size:14px;cursor:pointer;}
+button:hover{background:#2e59d9;}
+
+.table-container{max-height:300px;overflow-y:auto;margin-bottom:10px;}
+table{width:100%;border-collapse:collapse;}
+th,td{border:1px solid #ccc;padding:6px;text-align:left;}
+th{background:#f1f1f1;cursor:pointer;}
+tr:hover{background:#f8f9fc;}
+
+.card{background:#f8f9fc;padding:10px;margin:8px 0;border-radius:5px;}
+</style>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div class="box" id="loginPage">
+    <h2>Login Portal</h2>
+    <form onsubmit="return login()">
+        <select id="role">
+            <option value="Student">Student Login</option>
+            <option value="Teacher">Teacher Login</option>
+        </select>
+
+        <input type="email" placeholder="Email" required>
+        <input type="password" placeholder="Password" required>
+
+        <button type="submit">Login</button>
+    </form>
+</div>
+
+<!-- STUDENT DASHBOARD -->
+<div class="box hidden" id="studentDashboard">
+    <h2>🎓 Student Dashboard</h2>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tabBtn active" onclick="showSection('marks')">Marks</button>
+        <button class="tabBtn" onclick="showSection('attendance')">Attendance</button>
+        <button class="tabBtn" onclick="showSection('assignments')">Assignments</button>
+    </div>
+
+    <!-- Sections -->
+    <div id="marksSection" class="card"></div>
+    <canvas id="marksChart"></canvas>
+    <div id="attendanceSection" class="card hidden"></div>
+    <div id="assignmentsSection" class="card hidden"></div>
+
+    <div class="card" id="riskCard"></div>
+
+    <button onclick="logout()">Logout</button>
+</div>
+
+<!-- TEACHER DASHBOARD -->
+<div class="box hidden" id="teacherDashboard">
+    <h2>👩‍🏫 Teacher Dashboard</h2>
+    <input type="text" id="searchInput" placeholder="Search student by name or roll no" onkeyup="searchStudent()">
+
+    <div class="table-container">
+        <table id="studentsTable">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Roll No</th>
+                    <th>Batch</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- JS will populate -->
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card hidden" id="studentDetail">
+        <h3 id="detailName"></h3>
+        <p><strong>Roll No:</strong> <span id="detailRoll"></span></p>
+        <p><strong>Batch:</strong> <span id="detailBatch"></span></p>
+        <div id="detailMarks" class="card"></div>
+        <div id="detailAttendance" class="card"></div>
+        <div id="detailAssignments" class="card"></div>
+    </div>
+
+    <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+const students = [
+    {
+        name:"Rishi Raj",
+        roll:"DS101",
+        batch:"2025",
+        marks:[88,75,92,67,81,73],
+        attendance:68,
+        assignments:[
+            {name:"Math Homework",status:"Submitted"},
+            {name:"Science Project",status:"Pending"},
+            {name:"English Essay",status:"Pending"}
+        ]
+    },
+    {
+        name:"Amit Kumar",
+        roll:"DS102",
+        batch:"2025",
+        marks:[78,85,80,90,72,88],
+        attendance:82,
+        assignments:[
+            {name:"Math Homework",status:"Submitted"},
+            {name:"Science Project",status:"Submitted"},
+            {name:"English Essay",status:"Pending"}
+        ]
+    },
+    {
+        name:"Sneha Sharma",
+        roll:"DS103",
+        batch:"2025",
+        marks:[55,60,48,70,65,50],
+        attendance:58,
+        assignments:[
+            {name:"Math Homework",status:"Pending"},
+            {name:"Science Project",status:"Pending"},
+            {name:"English Essay",status:"Pending"}
+        ]
+    }
+];
+
+let marksChart;
+
+function login(){
+    let role = document.getElementById("role").value;
+    if(role==="Student"){
+        document.getElementById("loginPage").classList.add("hidden");
+        document.getElementById("studentDashboard").classList.remove("hidden");
+        loadStudentDashboard();
+    } else{
+        document.getElementById("loginPage").classList.add("hidden");
+        document.getElementById("teacherDashboard").classList.remove("hidden");
+        loadTeacherDashboard();
+    }
+    return false;
+}
+
+function logout(){ location.reload(); }
+
+/* ======= STUDENT DASHBOARD ======= */
+let currentStudent = students[0]; // Default student
+
+function loadStudentDashboard(){
+    // Default tabs like before
+    loadStudentSection(currentStudent);
+    showSection('marks');
+}
+
+function loadStudentSection(student){
+    // MARKS
+    let total = student.marks.reduce((a,b)=>a+b,0);
+    let percent = (total/(student.marks.length*100))*100;
+    let marksHTML="<h3>📊 Marks</h3>";
+    ["Math","Science","English","Computer","Physics","Chemistry"].forEach((sub,i)=>{marksHTML+=`<p>${sub}: ${student.marks[i]}</p>`;});
+    document.getElementById("marksSection").innerHTML=marksHTML;
+
+    // Attendance
+    let attendRisk = student.attendance>=75?"Good ✅":student.attendance>=50?"Warning ⚠":"Critical 🚨";
+    document.getElementById("attendanceSection").innerHTML=`<h3>🗓 Attendance</h3><p>${student.attendance}%</p><p>Risk: ${attendRisk}</p>`;
+
+    // Assignments
+    let pending = student.assignments.filter(a=>a.status==="Pending").length;
+    let assignRisk = pending===0?"On Track ✅":pending<=2?"Be Careful ⚠":"High Risk 🚨";
+    let assignHTML="<h3>📝 Assignments</h3>";
+    student.assignments.forEach(a=>{assignHTML+=`<p>${a.name} - ${a.status}</p>`;});
+    assignHTML+=`<p>Risk: ${assignRisk}</p>`;
+    document.getElementById("assignmentsSection").innerHTML=assignHTML;
+
+    // Overall Risk
+    let overallRisk = (percent<50||student.attendance<50||pending>2)?"High Risk 🚨":
+                      (percent<75||student.attendance<75||pending>0)?"Medium Risk ⚠":"Low Risk ✅";
+    document.getElementById("riskCard").innerHTML=`<h3>⚡ Overall Student Risk</h3><p>${overallRisk}</p>`;
+
+    // Chart
+    const ctx=document.getElementById("marksChart").getContext("2d");
+    if(marksChart) marksChart.destroy();
+    marksChart = new Chart(ctx,{
+        type:"bar",
+        data:{labels:["Math","Science","English","Computer","Physics","Chemistry"],datasets:[{label:"Marks",data:student.marks,backgroundColor:'#4e73df'}]},
+        options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100}}}
+    });
+}
+
+function showSection(section){
+    const sections=['marks','attendance','assignments'];
+    sections.forEach(s=>{
+        document.getElementById(s+'Section').classList.add('hidden');
+        document.querySelector(`.tabBtn[onclick="showSection('${s}')"]`)?.classList.remove('active');
+    });
+    document.getElementById(section+'Section').classList.remove('hidden');
+    document.querySelector(`.tabBtn[onclick="showSection('${section}')"]`)?.classList.add('active');
+
+    if(section==='marks'){ document.getElementById('marksChart').style.display='block'; }
+    else{ document.getElementById('marksChart').style.display='none'; }
+}
+
+/* ======= TEACHER DASHBOARD ======= */
+function loadTeacherDashboard(){
+    const tbody = document.querySelector("#studentsTable tbody");
+    tbody.innerHTML="";
+    students.forEach((student,index)=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML=`<td>${student.name}</td><td>${student.roll}</td><td>${student.batch}</td><td><button onclick="viewStudent(${index})">View</button></td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+function searchStudent(){
+    let filter = document.getElementById("searchInput").value.toLowerCase();
+    const rows = document.querySelectorAll("#studentsTable tbody tr");
+    rows.forEach(row=>{
+        let name=row.cells[0].innerText.toLowerCase();
+        let roll=row.cells[1].innerText.toLowerCase();
+        row.style.display = (name.includes(filter)||roll.includes(filter))?"":"none";
+    });
+}
+
+function viewStudent(index){
+    let s = students[index];
+    document.getElementById("studentDetail").classList.remove("hidden");
+    document.getElementById("detailName").innerText=s.name;
+    document.getElementById("detailRoll").innerText=s.roll;
+    document.getElementById("detailBatch").innerText=s.batch;
+
+    // Marks
+    let marksHTML="<h3>📊 Marks</h3>";
+    ["Math","Science","English","Computer","Physics","Chemistry"].forEach((sub,i)=>{marksHTML+=`<p>${sub}: ${s.marks[i]}</p>`;});
+    document.getElementById("detailMarks").innerHTML=marksHTML;
+
+    // Attendance
+    let attendRisk = s.attendance>=75?"Good ✅":s.attendance>=50?"Warning ⚠":"Critical 🚨";
+    document.getElementById("detailAttendance").innerHTML=`<h3>🗓 Attendance</h3><p>${s.attendance}%</p><p>Risk: ${attendRisk}</p>`;
+
+    // Assignments
+    let pending = s.assignments.filter(a=>a.status==="Pending").length;
+    let assignRisk = pending===0?"On Track ✅":pending<=2?"Be Careful ⚠":"High Risk 🚨";
+    let assignHTML="<h3>📝 Assignments</h3>";
+    s.assignments.forEach(a=>{assignHTML+=`<p>${a.name} - ${a.status}</p>`;});
+    assignHTML+=`<p>Risk: ${assignRisk}</p>`;
+    document.getElementById("detailAssignments").innerHTML=assignHTML;
+}
+</script>
+
+</body>
+</html>
